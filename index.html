@@ -512,6 +512,22 @@ var FILTRABLES = ['tipo','tipo_plataforma','chasis','tipo_rodado','manejo','acci
   'traccion','peso_operativo_t','emisiones','carga_kg','llantas'];
 
 var D = {categorias:{}, etiquetas:{}, productos:[]};
+// Supabase guarda las categorías sin orden: aquí va el orden de build_catalogo.py (SUNL como las familias de Logística).
+// Lo que no esté en la lista va al final, como venga.
+var ORDEN_CATEGORIAS={"SUNL":[["Motocarros",["Motocarro"]],["Mototaxis",["Mototaxi"]],["ATV (cuatrimotos)",["ATV / Cuatrimoto"]],["UTV (razers)",["UTV / Raizer"]],["Cross y minimotos",["Cross","Minimoto"]],["Go karts",["Arenero / Go kart"]],["Eléctricos",["Patín / City Coco / Scooter","Bicicleta eléctrica","Moto eléctrica","Triciclo eléctrico personal","Carrito de golf / Mini auto eléctrico","Silla de ruedas eléctrica"]],["Otros vehículos",["Cuatrimoto de carga","Mini pickup eléctrico","Motocicleta"]],["Refacciones y accesorios",["Refacción / Accesorio"]]],"ALZATOR":[["Industrial y logística",["Patín","Apiladora","Montacargas","Montacargas todo terreno","Montacargas telescópico","Plataforma de elevación","Mesa elevadora","Grúas y polipastos"]],["Construcción",["Miniexcavadora","Excavadora","Minicargador","Cargador frontal (trascavo)","Retroexcavadora","Trituradora de quijada","Minidumper (carretilla motorizada)","Revolvedora de concreto","Rodillo compactador"]],["Aditamentos",["Aditamento"]],["Agrícola",["Tractor","Podadora"]]]};
+function ordenarCategorias(cs){
+  var out={};
+  Object.keys(ORDEN_CATEGORIAS).concat(Object.keys(cs)).forEach(function(l){
+    if(!cs[l] || out[l]) return; out[l]={};
+    var fams=(ORDEN_CATEGORIAS[l]||[]).map(function(x){ return x[0]; }).concat(Object.keys(cs[l]));
+    fams.forEach(function(f){
+      if(!cs[l][f] || out[l][f]) return; out[l][f]={};
+      var tipos=((ORDEN_CATEGORIAS[l]||[]).filter(function(x){ return x[0]===f; })[0]||[f,[]])[1].concat(Object.keys(cs[l][f]));
+      tipos.forEach(function(c){ if(cs[l][f][c] && !out[l][f][c]) out[l][f][c]=cs[l][f][c]; });
+    });
+  });
+  return out;
+}
 var state = {linea:'SUNL', cat:null, fav:false, filtros:{}, q:'', sel:null, comp:[], vista:'ficha', animate:false};
 var FAV = {};  // id → true; se guardan en Supabase (catalogo.favoritos)
 
@@ -1088,7 +1104,7 @@ var ICONOS=[
   [/Retroexcavadora/,'retro'],[/Excavadora|Miniexcavadora/,'excavadora'],[/Minicargador/,'minicargador'],
   [/Cargador frontal|trascavo/i,'cargador'],[/Minidumper/,'dumper'],[/Tractor/,'tractor'],[/Trituradora/,'trituradora'],[/Podadora/,'podadora'],
   [/Motocarro/,'motocarro'],[/Mototaxi/,'mototaxi'],[/pickup/i,'pickup'],[/ATV|Cuatrimoto/,'atv'],
-  [/Go kart|Arenero/,'buggy'],[/UTV|Raizer/,'utv'],[/Minimoto|Motocicleta/,'moto'],[/Scooter|City Coco/,'scooter'],
+  [/Go kart|Arenero/,'buggy'],[/UTV|Raizer/,'utv'],[/Minimoto|Motocicleta|\|Cross$|Bicicleta|Moto el[eé]ctrica/,'moto'],[/Scooter|City Coco/,'scooter'],
   [/Triciclo/,'triciclo'],[/golf|Mini auto/i,'golf'],[/Revolvedora/,'revolvedora'],[/Rodillo/,'rodillo'],[/Aditamento/,'aditamento'],[/Silla de ruedas/,'silla'],[/Refacci/,'llave']
 ];
 function iconoClase(linea, cat){
@@ -1601,6 +1617,7 @@ function cargar(){
       throw r.error;
     }
     D=r.data; if(!D.categorias) D.categorias={}; if(!D.productos) D.productos=[];
+    D.categorias=ordenarCategorias(D.categorias);
     separarPaginas();
     FAV={}; (D.favoritos||[]).forEach(function(id){ FAV[id]=true; });
     YO=D.yo; USUARIOS=D.usuarios||[]; DEC={}; HIST={};
