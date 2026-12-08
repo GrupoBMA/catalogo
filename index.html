@@ -220,6 +220,18 @@ h3{margin:0;font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:
 .cmp tr:not(.diff) td{color:var(--muted)}
 .cmp tr.diff th{color:var(--fg);font-weight:500}
 .main[data-vista="comparar"]{grid-template-columns:minmax(0,1fr)}
+/* En computadora la lista y la ficha tienen su propia barra para deslizarse (pedido del usuario, 8-dic-2026):
+   ocupan lo que queda de la pantalla (--main-top lo mide ajustarAlto). */
+@media (min-width:821px){
+  .main[data-vista="ficha"]{height:calc(100dvh - var(--main-top, 220px) - 16px - var(--barra, 0px));min-height:380px}
+  .app:has(.main[data-vista="ficha"]){padding-bottom:0}
+  .main[data-vista="ficha"] .list-wrap,.main[data-vista="ficha"] .detail{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .main[data-vista="ficha"] .list-wrap{border-radius:var(--r)}
+}
+.list li.grupo-tit{display:block;position:sticky;top:0;z-index:1;padding:8px 12px;font-size:.74rem;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+.list li.grupo-tit:hover{background:var(--surface-2)}
+.h-n:empty{display:none}
 .main[data-vista="comparar"] .list-wrap{display:none}
 .main[data-vista="comparar"] .back{display:inline-flex}
 .cmp .x{display:block;font-size:.76rem;font-weight:500;color:var(--accent);margin-top:4px}
@@ -573,6 +585,10 @@ var YO = null, USUARIOS = [], DESHACER = [];
 var NOMBRE_DEC = {si:'Me gusta', tal_vez:'Tal vez', no:'No me gusta'};
 var ICONO_DEC = {si:'♥', tal_vez:'?', no:'✕'};
 var CLASE_DEC = {si:'si', tal_vez:'tal', no:'no'};
+// Cuenta de consulta (Carlos, 8-dic-2026): ve todo, pero no califica; en Revisar solo ve las listas de la cuenta completa,
+// los filtros siempre a la vista y, en lugar de "Filtros", el botón "Ordenar por" (categoría o proveedor).
+var CONSULTA=false;
+state.orden=(function(){ try{ return localStorage.getItem('catalogo.orden')==='proveedor'?'proveedor':'categoria'; }catch(e){ return 'categoria'; } })();
 state.rev=false; state.revSub='pendientes'; state.revQue=''; state.revDe=null; state.revActual=null; state.revEmpezado=false;
 // Configuración de Revisar (se recuerda en este navegador): por clasificación (default) o por proveedor,
 // y qué incoterms entran (default: solo FOB).
@@ -765,6 +781,16 @@ function pasaFiltros(p){
 }
 // Lista con productos de varios tipos (búsqueda o favoritos): se ordena por línea, tipo y precio.
 function mixta(){ return !!(state.q || state.fav || state.rev || state.pag); }
+// Posición de cada clasificación en el orden del catálogo (para ordenar por categoría de vehículo).
+var CAT_IDX=null;
+function idxCat(p){
+  if(!CAT_IDX){ CAT_IDX={}; var i=0; Object.keys(D.categorias).forEach(function(l){ Object.keys(D.categorias[l]).forEach(function(f){ Object.keys(D.categorias[l][f]).forEach(function(c){ if(!((l+'|'+c) in CAT_IDX)) CAT_IDX[l+'|'+c]=i++; }); }); }); }
+  var k=p.linea+'|'+p.categoria; return k in CAT_IDX ? CAT_IDX[k] : 9999;
+}
+function porCategoria(a,b){ return (idxCat(a)-idxCat(b)) || porPrecio(a,b); }
+function porProveedor(a,b){ return a.proveedor.localeCompare(b.proveedor,'es') || porCategoria(a,b); }
+// La cuenta de consulta ordena con "Ordenar por"; las demás, como siempre.
+function ordenar(ps, normal){ return ps.sort(CONSULTA ? (state.orden==='proveedor' ? porProveedor : porCategoria) : normal); }
 function porLineaTipo(a,b){
   var lineas=Object.keys(D.categorias);
   return (lineas.indexOf(a.linea)-lineas.indexOf(b.linea)) || a.categoria.localeCompare(b.categoria,'es') || porPrecio(a,b);
@@ -782,16 +808,16 @@ function revisadosBase(){
 function visibles(){
   if(state.cmpModo){
     var wc=state.q?palabras(state.q):null;
-    return TODOS.filter(function(p){ return enQue(p, state.cmpQue) && (!wc || coincide(p, wc)); }).filter(pasaFiltros).sort(porPrecio);
+    return ordenar(TODOS.filter(function(p){ return enQue(p, state.cmpQue) && (!wc || coincide(p, wc)); }).filter(pasaFiltros), porPrecio);
   }
-  if(state.pag) return paginasBase().filter(pasaFiltros).sort(porLineaTipo);
-  if(state.rev) return state.revSub==='pendientes' ? [] : revisadosBase().filter(pasaFiltros).sort(porLineaTipo);
-  if(state.fav) return favoritosBase().filter(pasaFiltros).sort(porLineaTipo);
+  if(state.pag) return ordenar(paginasBase().filter(pasaFiltros), porLineaTipo);
+  if(state.rev) return state.revSub==='pendientes' ? [] : ordenar(revisadosBase().filter(pasaFiltros), porLineaTipo);
+  if(state.fav) return ordenar(favoritosBase().filter(pasaFiltros), porLineaTipo);
   if(state.q){
     var ws=palabras(state.q);
-    return TODOS.filter(function(p){ return coincide(p, ws); }).sort(porLineaTipo);
+    return ordenar(TODOS.filter(function(p){ return coincide(p, ws); }), porLineaTipo);
   }
-  return enCategoria().filter(pasaFiltros).sort(porPrecio);
+  return ordenar(enCategoria().filter(pasaFiltros), porPrecio);
 }
 // Resumen corto de un producto: lo que más sirve para distinguirlo de los demás de su tipo.
 function resumen(p){
@@ -815,7 +841,7 @@ function renderLineas(){
 }
 function renderCats(){
   if(state.rev){
-    var subs=[['pendientes','Por revisar',null],['si','♥ Me gusta',nDecision(state.revDe,'si')],['tal_vez','? Tal vez',nDecision(state.revDe,'tal_vez')],['no','✕ No me gusta',nDecision(state.revDe,'no')]];
+    var subs=[].concat(CONSULTA?[]:[['pendientes','Por revisar',null]],[['si','♥ Me gusta',nDecision(state.revDe,'si')],['tal_vez','? Tal vez',nDecision(state.revDe,'tal_vez')],['no','✕ No me gusta',nDecision(state.revDe,'no')]]);
     $('cats').innerHTML='<div class="fam-row">'+subs.map(function(s){
       return '<button class="cat" data-rsub="'+s[0]+'" aria-pressed="'+(state.revSub===s[0])+'">'+s[1]+(s[2]===null?'':' <span class="n">'+s[2]+'</span>')+'</button>';
     }).join('')+'</div>';
@@ -864,6 +890,17 @@ state.filtrosAbiertos=false;
 function renderFiltros(){
   armarFiltros();
   var cont=$('filters'), sel=[].slice.call(cont.querySelectorAll('label.f:not(.fijo)'));
+  if(CONSULTA){
+    // Filtros siempre a la vista; en lugar del botón "Filtros", "Ordenar por".
+    if(state.rev && state.revSub==='pendientes') return;
+    var ob=document.createElement('button');
+    ob.className='fbtn'; ob.setAttribute('data-hoja-abrir','orden'); ob.setAttribute('aria-haspopup','dialog');
+    ob.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>Ordenar por · '+
+      (state.orden==='proveedor'?'Proveedor':'Categoría')+'<i aria-hidden="true">▾</i>';
+    var fj=cont.querySelectorAll('.fijo');
+    if(fj.length) fj[fj.length-1].after(ob); else cont.prepend(ob);
+    return;
+  }
   if(!sel.length) return;
   var n=Object.keys(state.filtros).length, abierto=state.filtrosAbiertos;
   var btn=document.createElement('button');
@@ -898,7 +935,7 @@ function armarFiltros(){
   if(state.rev){
     if(state.revSub==='pendientes'){ $('filters').innerHTML=''; return; }
     var rb=revisadosBase(), rn=visibles().length;
-    var quien=USUARIOS.length>1 ? '<label class="f fijo"><span>Decisiones de</span><select data-revde>'+USUARIOS.map(function(u){
+    var quien=USUARIOS.length>1 && !CONSULTA ? '<label class="f fijo"><span>Decisiones de</span><select data-revde>'+USUARIOS.map(function(u){
       return '<option value="'+esc(u.id)+'"'+(u.id===state.revDe?' selected':'')+'>'+esc(u.nombre)+(u.id===YO?' (tú)':'')+'</option>';
     }).join('')+'</select></label>' : '';
     $('filters').innerHTML=quien+selectFiltro('categoria','Tipo',rb)+selectFiltro('proveedor','Proveedor',rb)+
@@ -928,8 +965,11 @@ function armarFiltros(){
   $('filters').innerHTML=html;
 }
 function renderList(){
-  var ps=visibles(), html='';
+  var ps=visibles(), html='', grupo=null;
+  var deGrupo=function(p){ return state.orden==='proveedor' ? p.proveedor : p.linea+' · '+p.categoria; };
+  var conTitulos=CONSULTA && ps.some(function(p){ return deGrupo(p)!==deGrupo(ps[0]); });
   ps.forEach(function(p){
+    if(conTitulos && deGrupo(p)!==grupo){ grupo=deGrupo(p); html+='<li class="grupo-tit">'+esc(grupo)+'</li>'; }
     var cmp=state.comp.indexOf(p.id)>=0, rd=state.rev && decDe(state.revDe, p.id);
     var extraRev=rd ? ((rd.comentario?'<span class="item-com">“'+esc(rd.comentario)+'”</span>':'')+
       (state.revDe===YO && pendiente(p)?'<span class="badge b-precio">Cambió después de calificarlo</span>':'')) : '';
@@ -988,6 +1028,7 @@ function calificaciones(p){
     var d=decDe(u.id,p.id);
     return '<div class="cal-row"><b>'+esc(u.nombre)+'</b>'+badgeDec(d.decision)+(d.comentario?'<span class="q">“'+esc(d.comentario)+'”</span>':'')+'</div>';
   }).join('');
+  if(CONSULTA) return otros ? '<div class="block cal"><h3>Calificación</h3>'+otros+'</div>' : '';
   return '<div class="block cal"><h3>Tu calificación</h3><div class="cal-row">'+
     ['no','tal_vez','si'].map(function(d){
       return '<button class="dbtn d-'+CLASE_DEC[d]+(m && m.decision===d?' on':'')+'" data-dec="'+d+'" data-dec-id="'+esc(p.id)+'">'+ICONO_DEC[d]+' '+NOMBRE_DEC[d]+'</button>';
@@ -1435,9 +1476,13 @@ function filaHoja(valor, nombre, n, ico, sel, neutro){
 // tipo: 'revisar' (qué revisar; número en rojo = faltan) o 'comparar' (clasificación; número = cuántos modelos hay).
 var HOJA_TIPO='revisar';
 function abrirHoja(tipo){
-  HOJA_TIPO=tipo==='comparar'||tipo==='catalogo'?tipo:'revisar';
+  HOJA_TIPO=tipo==='comparar'||tipo==='catalogo'||tipo==='orden'?tipo:'revisar';
   var porProv=HOJA_TIPO==='revisar' && RCFG.por==='proveedor', html='', sub='El número en rojo es lo que falta por revisar';
-  if(HOJA_TIPO==='catalogo'){
+  if(HOJA_TIPO==='orden'){
+    sub='';
+    html='<div class="h-grupo">'+filaHoja('categoria','Categoría de vehículo','',iconoHtml({linea:'SUNL', cat:'Motocarro'}),state.orden==='categoria',true)+
+      filaHoja('proveedor','Proveedor (y dentro, por categoría)','','<span class="ico ini">AZ</span>',state.orden==='proveedor',true)+'</div>';
+  } else if(HOJA_TIPO==='catalogo'){
     sub='El número es cuántos modelos hay';
     familias().forEach(function(f){
       html+='<div class="h-grupo"><div class="h-tit-grupo">'+esc(f.fam)+'</div>'+f.tipos.map(function(t){
@@ -1476,7 +1521,7 @@ function abrirHoja(tipo){
   h.innerHTML='<div class="hoja-fondo" data-hoja-cerrar></div>'+
     '<div class="hoja-caja" role="dialog" aria-modal="true" aria-label="'+(porProv?'Escoger proveedor':'Escoger clasificación')+'">'+
       '<div class="hoja-asa" aria-hidden="true"></div>'+
-      '<div class="hoja-cab"><b>'+(porProv?'Proveedor':'Clasificación')+'</b><span>'+sub+'</span>'+
+      '<div class="hoja-cab"><b>'+(HOJA_TIPO==='orden'?'Ordenar por':porProv?'Proveedor':'Clasificación')+'</b><span>'+sub+'</span>'+
         '<button class="hoja-x" data-hoja-cerrar aria-label="Cerrar">✕</button></div>'+
       '<div class="hoja-lista">'+html+'</div></div>';
   h.hidden=false; document.documentElement.classList.add('hoja-on');
@@ -1495,6 +1540,10 @@ document.addEventListener('click',function(e){
   var ab=e.target.closest('[data-hoja-abrir]'); if(ab){ abrirHoja(ab.getAttribute('data-hoja-abrir')); return; }
   if(e.target.closest('[data-hoja-cerrar]')){ cerrarHoja(); return; }
   var o=e.target.closest('[data-hoja-val]'); if(!o) return;
+  if(HOJA_TIPO==='orden'){
+    state.orden=o.getAttribute('data-hoja-val'); try{ localStorage.setItem('catalogo.orden', state.orden); }catch(e2){}
+    cerrarHoja(); render(); return;
+  }
   if(HOJA_TIPO==='catalogo'){
     var cv=o.getAttribute('data-hoja-val'), ci=cv.indexOf('|');
     cerrarHoja(); elegirCategoria(cv.slice(ci+1), cv.slice(0,ci)==='P'); state.animate=true; $('main').setAttribute('data-show','list'); render(); return;
@@ -1610,17 +1659,25 @@ function renderBar(){
   $('bar-n').textContent = n===1 ? '1 para comparar' : n+' para comparar';
   $('bar-go').disabled = n<2;
   $('bar-go').style.opacity = n<2 ? '.5' : '1';
+  ajustarAlto();
 }
 function render(){
   $('app').setAttribute('data-modo', state.modo); $('ir-menu').hidden = state.modo==='menu';
   if(state.modo==='menu'){ renderMenu(); document.documentElement.classList.remove('mazo-on'); renderBar(); return; }
-  renderLineas(); renderCats(); renderFiltros(); renderList(); renderDetail(); renderBar();
+  renderLineas(); renderCats(); renderFiltros(); renderList(); renderDetail(); renderBar(); ajustarAlto();
 }
+// Mide dónde empieza la lista para que lista y ficha ocupen el resto de la pantalla.
+function ajustarAlto(){
+  var m=$('main'); if(!m) return;
+  document.documentElement.style.setProperty('--main-top', Math.max(0, m.getBoundingClientRect().top+window.scrollY)+'px');
+  var b=$('bar'); document.documentElement.style.setProperty('--barra', b && !b.hidden ? (b.offsetHeight+16)+'px' : '0px');
+}
+window.addEventListener('resize', ajustarAlto);
 
 function pasoFicha(d){
   var ps=visibles(), i=ps.map(function(x){ return x.id; }).indexOf(state.sel), j=i+d;
   if(i<0 || j<0 || j>=ps.length) return;
-  state.sel=ps[j].id; renderList(); renderDetail();
+  state.sel=ps[j].id; renderList(); renderDetail(); $('detail').scrollTop=0;
   var it=document.querySelector('.list li.cur'); if(it) it.scrollIntoView({block:'nearest'});
 }
 document.addEventListener('keydown',function(e){
@@ -1660,9 +1717,12 @@ function irMenu(){
   $('main').setAttribute('data-show','list');
 }
 function renderMenu(){
-  var np=nPendientes();
+  var np=CONSULTA?0:nPendientes();
+  var dueno=USUARIOS.filter(function(u){ return u.rol!=='consulta'; })[0], ng=dueno?nDecision(dueno.id,'si'):0;
   $('menu').innerHTML=
-    '<button class="opc" data-ir="revisar"><i>♥</i><b>Revisar</b><span>Califica los modelos uno por uno: izquierda no, derecha me gusta.</span>'+(np?'<em>'+np+(np===1?' nuevo':' nuevos')+'</em>':'')+'</button>'+
+    (CONSULTA
+      ? '<button class="opc" data-ir="revisar"><i>♥</i><b>Revisar</b><span>Lo que se marcó como me gusta, tal vez o no me gusta.</span>'+(ng?'<em>'+ng+' me gusta</em>':'')+'</button>'
+      : '<button class="opc" data-ir="revisar"><i>♥</i><b>Revisar</b><span>Califica los modelos uno por uno: izquierda no, derecha me gusta.</span>'+(np?'<em>'+np+(np===1?' nuevo':' nuevos')+'</em>':'')+'</button>')+
     '<button class="opc" data-ir="catalogo"><i>▦</i><b>Catálogo</b><span>Todos los productos por línea y tipo, con filtros, favoritos y los propios (páginas web).</span><em>'+D.productos.length.toLocaleString('es-MX')+' productos</em></button>'+
     '<button class="opc" data-ir="comparar"><i>⇆</i><b>Comparar</b><span>Escoge una clasificación y pon modelos lado a lado, también contra los propios.</span>'+(state.comp.length?'<em>'+state.comp.length+' marcados</em>':'')+'</button>';
 }
@@ -1673,6 +1733,8 @@ function verPaginas(){
 }
 function verRevisar(sub){
   borrarBusqueda(); state.rev=true; state.fav=false; state.pag=false; state.cmpModo=false; state.modo='revisar'; state.filtros={}; state.revSub=sub;
+  // La cuenta de consulta ve las listas de la cuenta completa (grupobma).
+  if(CONSULTA){ var dueno=USUARIOS.filter(function(u){ return u.rol!=='consulta'; })[0]; state.revDe=dueno?dueno.id:YO; if(sub==='pendientes') sub=state.revSub='si'; }
   if(!state.revDe || !USUARIOS.some(function(u){ return u.id===state.revDe; })){
     // Si yo no he calificado nada pero otra cuenta sí, se muestran las de esa cuenta.
     var conDec=USUARIOS.filter(function(u){ return Object.keys(DEC[u.id]||{}).length; });
@@ -1785,7 +1847,8 @@ $('menu').addEventListener('click',function(e){
   var b=e.target.closest('[data-ir]'); if(!b) return;
   var a=b.getAttribute('data-ir');
   // Al entrar desde el menú, Revisar empieza siempre en "Nuevos" (decisión del usuario).
-  if(a==='revisar'){ state.revEmpezado=false; state.revQue=REV_NUEVOS; state.revActual=null; verRevisar('pendientes'); $('main').setAttribute('data-show', esCelular.matches?'detail':'list'); }
+  if(a==='revisar' && CONSULTA){ verRevisar('si'); $('main').setAttribute('data-show','list'); }
+  else if(a==='revisar'){ state.revEmpezado=false; state.revQue=REV_NUEVOS; state.revActual=null; verRevisar('pendientes'); $('main').setAttribute('data-show', esCelular.matches?'detail':'list'); }
   else if(a==='comparar'){ verComparar(); $('main').setAttribute('data-show','list'); }
   else { elegirLinea(state.linea); $('main').setAttribute('data-show','list'); }
   state.animate=true; render(); window.scrollTo(0,0);
@@ -1817,14 +1880,14 @@ $('filters').addEventListener('change',function(e){
 });
 $('filters').addEventListener('click',function(e){
   if(e.target.closest('[data-clearq]')){ if(state.fav || state.pag || state.rev || state.cmpModo){ borrarBusqueda(); renderFiltros(); renderList(); } else { elegirCategoria(state.cat, state.propio); render(); } return; }
-  if(e.target.closest('[data-ftoggle]')){ state.filtrosAbiertos=!state.filtrosAbiertos; renderFiltros(); return; }
+  if(e.target.closest('[data-ftoggle]')){ state.filtrosAbiertos=!state.filtrosAbiertos; renderFiltros(); ajustarAlto(); return; }
   if(e.target.closest('[data-clear]')){ state.filtros={}; renderFiltros(); renderList(); } });
 $('list').addEventListener('click',function(e){
   var fv=e.target.closest('[data-fav-id]'); if(fv){ alternarFav(fv.getAttribute('data-fav-id')); return; }
   var pk=e.target.closest('[data-pick]');
   if(pk){ alternar(pk.getAttribute('data-pick')); renderList(); renderBar(); if(state.vista==='comparar' || producto(state.sel)) renderDetail(); return; }
   var b=e.target.closest('.item'); if(!b) return;
-  state.sel=b.getAttribute('data-id'); mostrar('ficha'); renderList(); renderDetail(); renderBar();
+  state.sel=b.getAttribute('data-id'); mostrar('ficha'); renderList(); renderDetail(); renderBar(); $('detail').scrollTop=0;
 });
 function mostrarConteos(s, si){
   [].forEach.call(s.options,function(o){
@@ -1873,7 +1936,7 @@ $('q').addEventListener('input',function(){
   if((state.rev && state.revSub==='pendientes') || state.modo==='menu'){ state.rev=false; state.modo='catalogo'; state.vista='ficha'; $('main').setAttribute('data-show','list'); }
   if(!state.fav && !state.rev && !state.pag && !state.cmpModo) state.filtros={};
   $('app').setAttribute('data-modo', state.modo); $('ir-menu').hidden = state.modo==='menu';
-  renderLineas(); renderCats(); renderFiltros(); renderList(); renderDetail(); renderBar();
+  renderLineas(); renderCats(); renderFiltros(); renderList(); renderDetail(); renderBar(); ajustarAlto();
 });
 // Teclado en la tarjeta: ← no, → me gusta, ↓ tal vez, Retroceso o Z = deshacer.
 document.addEventListener('keydown',function(e){
@@ -1945,6 +2008,8 @@ function cargar(){
     separarPaginas();
     FAV={}; (D.favoritos||[]).forEach(function(id){ FAV[id]=true; });
     YO=D.yo; USUARIOS=D.usuarios||[]; DEC={}; HIST={};
+    CONSULTA=(USUARIOS.filter(function(u){ return u.id===YO; })[0]||{}).rol==='consulta';
+    document.documentElement.classList.toggle('consulta', CONSULTA); CAT_IDX=null;
     (D.decisiones||[]).forEach(function(d){ (DEC[d.user_id]||(DEC[d.user_id]={}))[d.producto_id]=d; });
     (D.historial||[]).forEach(function(h){ HIST[h.producto_id]=h; });
     $('login').hidden=true; $('app').hidden=false;
