@@ -408,6 +408,12 @@ h3{margin:0;font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:
 .ico .sil{width:44px;height:auto;fill:currentColor}
 .ico .sil .h{fill:var(--hueco)}
 .rv-elegir.chico .ico .sil{width:36px;height:auto}
+.ico.logo{background:#fff;border:1px solid var(--line);padding:3px;overflow:hidden}
+.ico.logo{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.ico.logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;border-radius:4px}
+.prov-item{grid-template-columns:72px minmax(0,1fr) auto}
+.prov-item .ico.logo{width:72px;height:48px}
+.pv-tit .ico.logo{width:132px;height:60px;padding:5px}
 .ico.ini{font-size:.74rem;font-weight:600;letter-spacing:.03em;color:var(--accent);background:var(--accent-soft)}
 .rv-cfg{background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .rv-cfg-tit{padding:12px 14px;font-weight:500}
@@ -723,7 +729,7 @@ function fichaProveedor(g){
   var ult=g.ps.map(function(p){ return p.fecha_precio?String(p.fecha_precio).slice(0,10):''; }).sort().pop();
   var ultTxt=ult ? fechaPrecio({fecha_precio:ult}) : '';
   return '<div class="d-nav"><button class="back" data-back>‹ Proveedores</button></div>'+
-    '<div class="d-head"><div class="pv-tit"><span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span><h2>'+esc(g.prov)+'</h2></div>'+
+    '<div class="d-head"><div class="pv-tit">'+iconoHtml({prov:g.prov})+'<h2>'+esc(g.prov)+'</h2></div>'+
       '<div class="pv-contacto"><small>Contacto</small>'+(contactoDe(g.prov) ? '<b>'+esc(contactoDe(g.prov))+'</b>' : '<span class="nd">Sin contacto todavía</span>')+'</div>'+
       '<div class="facts"><span>Modelos <b>'+g.ps.length+'</b></span><span>Categorías <b>'+cats.length+'</b></span>'+
         '<span>Incoterm <b>'+esc(Object.keys(incos).join(', '))+'</b></span>'+
@@ -859,7 +865,7 @@ function producto(id){ return TODOS.filter(function(p){ return p.id===id; })[0];
 // Cada producto trae p.foto = nombre del archivo (por contenido). Se piden direcciones firmadas de todas al cargar.
 var BUCKET='catalogo-fotos', FOTO={}, fotosVencen=0;
 function pedirFotos(){
-  var nombres=TODOS.map(function(p){ return p.foto; }).filter(function(f,i,a){ return f && a.indexOf(f)===i; });
+  var nombres=TODOS.map(function(p){ return p.foto; }).concat(logosProv()).filter(function(f,i,a){ return f && a.indexOf(f)===i; });
   if(!nombres.length) return Promise.resolve();
   // Supabase acepta máximo 1,000 por petición: se piden en partes de 500.
   var partes=[]; for(var i=0;i<nombres.length;i+=500) partes.push(nombres.slice(i,i+500));
@@ -874,6 +880,9 @@ function pedirFotos(){
 }
 // Las direcciones duran 6 horas; si la app sigue abierta se renuevan.
 setInterval(function(){ if(fotosVencen && Date.now()>fotosVencen) pedirFotos(); }, 10*60*1000);
+// Logos de los proveedores (D.proveedores[prov].logo), en el mismo bucket que las fotos.
+function logosProv(){ var pr=D.proveedores||{}; return Object.keys(pr).map(function(k){ return pr[k].logo; }).filter(Boolean); }
+function logoDe(prov){ var x=(D.proveedores||{})[prov]; return x && x.logo && FOTO[x.logo] || ''; }
 function foto(p, clase){
   var url=p.foto && FOTO[p.foto];
   if(url) return '<span class="ph si '+clase+'"><img src="'+esc(url)+'" alt="" loading="lazy" decoding="async"></span>';
@@ -1149,7 +1158,7 @@ function renderListaProv(){
   var html=gs.map(function(g){
     var cats={}; g.ps.forEach(function(p){ cats[p.linea+'|'+p.categoria]=1; }); var nc=Object.keys(cats).length;
     return '<li class="prov-li'+(g.prov===state.provSel?' cur':'')+'"><button class="item prov-item" data-prov="'+esc(g.prov)+'">'+
-      '<span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span>'+
+      iconoHtml({prov:g.prov})+
       '<span class="item-name">'+esc(g.prov)+'</span>'+
       '<span class="item-sub">'+g.ps.length+(g.ps.length===1?' modelo':' modelos')+' · '+nc+(nc===1?' categoría':' categorías')+'</span>'+
       '<span class="item-side"><b>'+esc(rangoPrecios(g.ps).split(' a ')[0])+'</b>'+(rangoPrecios(g.ps).indexOf(' a ')>0?'desde':'')+'</span></button></li>';
@@ -1630,7 +1639,11 @@ function selActual(){
 }
 function iconoHtml(o){
   if(o.nuevos) return '<span class="ico ini">✦</span>';
-  if(o.prov!==undefined) return '<span class="ico ini">'+esc(iniciales(o.prov)||'?')+'</span>';
+  if(o.prov!==undefined){
+    var lg=logoDe(o.prov);
+    if(lg) return '<span class="ico logo"><img src="'+esc(lg)+'" alt="" loading="lazy" decoding="async"></span>';
+    return '<span class="ico ini">'+esc(iniciales(o.prov)||'?')+'</span>';
+  }
   var c=iconoClase(o.linea, o.cat);
   return '<span class="ico'+(SILUETA_DE[c]?' con-sil':'')+'">'+svgIcono(c)+'</span>';
 }
@@ -2277,13 +2290,14 @@ function fotosEnBucket(){
 function subirFotos(j, aviso){
   return fotosEnBucket().then(function(hay){
     var porNombre={};
-    j.productos.forEach(function(p){ if(p.foto && !hay[p.foto] && !porNombre[p.foto]) porNombre[p.foto]=p.id; });
+    j.productos.forEach(function(p){ if(p.foto && !hay[p.foto] && !porNombre[p.foto]) porNombre[p.foto]='Fotos/'+encodeURIComponent(p.id.replace(/\//g,'_'))+'.jpg'; });
+    var pr=j.proveedores||{}; Object.keys(pr).forEach(function(k){ var l=pr[k].logo; if(l && !hay[l]) porNombre[l]='Fotos/logos/'+encodeURIComponent(l); });
     var faltan=Object.keys(porNombre), hechas=0;
     if(!faltan.length) return 0;
     function una(){
       var nombre=faltan.shift(); if(!nombre) return Promise.resolve();
-      return fetch('Fotos/'+encodeURIComponent(porNombre[nombre].replace(/\//g,'_'))+'.jpg',{cache:'no-store'})
-        .then(function(r){ if(!r.ok) throw new Error('falta la foto de '+porNombre[nombre]+' en Fotos/'); return r.blob(); })
+      return fetch(porNombre[nombre],{cache:'no-store'})
+        .then(function(r){ if(!r.ok) throw new Error('falta '+decodeURIComponent(porNombre[nombre])); return r.blob(); })
         .then(function(bl){ return sb.storage.from(BUCKET).upload(nombre, bl, {contentType:'image/jpeg', upsert:true, cacheControl:'31536000'}); })
         .then(function(r){ if(r.error) throw r.error; hechas++; aviso('Subiendo fotos '+hechas+' de '+(hechas+faltan.length)+'…'); return una(); });
     }
@@ -2294,6 +2308,7 @@ function subirFotos(j, aviso){
 // Después de subir los datos: borra del bucket las fotos que ya ningún producto usa.
 function borrarFotosSobrantes(j){
   var usadas={}; j.productos.forEach(function(p){ if(p.foto) usadas[p.foto]=true; });
+  var pr=j.proveedores||{}; Object.keys(pr).forEach(function(k){ if(pr[k].logo) usadas[pr[k].logo]=true; });
   return fotosEnBucket().then(function(hay){
     var sobran=Object.keys(hay).filter(function(n){ return !usadas[n] && /\.jpg$/.test(n); });
     if(!sobran.length) return 0;
