@@ -57,6 +57,15 @@ Las categorías y los atributos que se comparan en cada una están en `CATEGORIA
 
 La captura de catálogos se hace en local: `build_catalogo.py` genera `datos/productos.json` y `Catalogo comparativo.xlsx`. El avance (qué catálogos faltan) está en `AVANCE.md`, también local.
 
+## Ajuste de diseño (8-dic-2026, pedido del usuario)
+
+Pidió "subir las pantallas" (arriba se iba casi 40 % de la pantalla y la ficha no tenía orilla abajo: parecía que la lista seguía) y que se entienda mejor la separación, **sin perder el estilo monocromático y tranquilo** (le gusta así). Bloque CSS "Ajuste de diseño" al final del `<style>`:
+- En computadora el encabezado va en un renglón ("‹ Menú", título, contador, Subir datos … buscador, círculo de la cuenta); SUNL/ALZATOR y la clasificación comparten renglón; los filtros llevan su nombre chiquito **dentro** de la caja ("Tipo  Todos"), una sola altura.
+- La lista y la ficha son **dos tarjetas blancas** (radio 14) que terminan 20 px antes del borde; dentro de la ficha las cajas van en gris suave sin borde (p. ej. Contacto).
+- Lo elegido en las píldoras (Me gusta / Tal vez…) ya no va relleno de color: fondo suave con contorno.
+- Se quitó el rótulo "Proveedor" encima del nombre en la ficha del proveedor.
+- Ideas de buildindex.dev tomadas: todo neutro (gris/blanco) con un solo color, paneles claros lista · ficha. Lo demás de esas plantillas (cifras grandes, columnas de etapas) no aplica a un catálogo.
+
 ## Regla estricta: nada con precios en el repo
 
 El repo es **público** (GitHub Pages en el plan gratis). Los catálogos de proveedores, los precios y los datos capturados **nunca** se suben: `Catalogos/`, `Cotizacion Precios/`, `Comparativos/`, `datos/`, `Fotos/`, `build_catalogo.py`, `sacar_fotos.py`, los Excel y `AVANCE.md` están en `.gitignore`. Revisar `git status` antes de cada commit.

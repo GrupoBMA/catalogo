@@ -501,6 +501,54 @@ html.hoja-on,html.hoja-on body{overflow:hidden}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* ===== Ajuste de diseño (8-dic-2026, pedido del usuario): pantallas más arriba y separación más clara,
+   sin perder el estilo monocromático y tranquilo. ===== */
+/* Filtros con el nombre chiquito dentro de la caja ("Tipo  Todos"): una sola altura, menos espacio arriba */
+.f{flex-direction:row;align-items:center;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding-left:12px;
+  transition:border-color .12s ease}
+.f:hover{border-color:var(--faint)}
+.f span{white-space:nowrap;font-size:.76rem;color:var(--faint)}
+.f select{border:0;background-color:transparent;border-radius:10px;padding:8px 30px 8px 8px;font-weight:500}
+.f:has(select.on){border-color:var(--accent)}
+.fbtn{border-radius:10px;padding:8px 12px}
+.filters,.fpanel{align-items:center}
+/* Lo elegido nunca relleno: color suave con contorno */
+.cat[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.cat[aria-pressed="true"] .n{color:var(--accent);opacity:.8}
+/* Sin rótulo encima del nombre del proveedor */
+@media (min-width:821px){
+  .app{padding-block:18px 96px;gap:14px 12px;flex-flow:row wrap;align-items:center}
+  .app>*{flex:1 1 100%;min-width:0}
+  /* Línea (SUNL / ALZATOR) y clasificación en el mismo renglón */
+  .app>#lineas{flex:0 0 auto}
+  .app>#cats{flex:1 1 0}
+  .main[data-vista="ficha"]{min-height:320px}
+  /* Encabezado en un solo renglón: ‹ Menú · título · contador … buscador · cuenta */
+  .top{align-items:center;flex-wrap:nowrap}
+  .brand{flex-direction:row;align-items:center;gap:14px}
+  .brand .tags{display:contents}
+  #ir-menu{order:-1}
+  #subir{order:2}
+  .d-nav:has(> .back:only-child){display:none}
+  .top-der{flex-direction:row-reverse;align-items:center;gap:16px;max-width:520px}
+  .top-der .search{flex:1 1 auto}
+  .cuenta{flex:none}
+  /* Dos paneles claros: la lista y la ficha son tarjetas que terminan antes del borde de la pantalla */
+  .main[data-vista="ficha"]{height:calc(100dvh - var(--main-top, 220px) - 20px - var(--barra, 0px));gap:16px}
+  .main[data-vista="ficha"] .list-wrap{border-radius:14px}
+  .main[data-vista="ficha"] .list{border-radius:14px}
+  .main[data-vista="ficha"] .detail{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 24px 28px}
+  .main[data-vista="ficha"] .list-wrap .list{border:0;border-radius:0}
+  .main[data-vista="ficha"] .list-wrap{border:1px solid var(--line);background:var(--surface)}
+  /* Dentro de la ficha (ya blanca), las cajas van en gris suave sin borde */
+  .main[data-vista="ficha"] .pv-contacto{background:var(--surface-2);border:0}
+  .main[data-vista="ficha"] .pv-lista{border-color:var(--line)}
+  .main[data-vista="ficha"] .detail .hint{padding:8px 0}
+}
+/* Ficha del proveedor: aire arriba de cada categoría, pegado a su lista */
+.pv-cat{margin-top:6px}
+.pv-cat-tit{padding-bottom:2px}
 </style>
 </head>
 <body>
@@ -675,7 +723,7 @@ function fichaProveedor(g){
   var ult=g.ps.map(function(p){ return p.fecha_precio?String(p.fecha_precio).slice(0,10):''; }).sort().pop();
   var ultTxt=ult ? fechaPrecio({fecha_precio:ult}) : '';
   return '<div class="d-nav"><button class="back" data-back>‹ Proveedores</button></div>'+
-    '<div class="d-head"><span class="eyebrow">Proveedor</span><div class="pv-tit"><span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span><h2>'+esc(g.prov)+'</h2></div>'+
+    '<div class="d-head"><div class="pv-tit"><span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span><h2>'+esc(g.prov)+'</h2></div>'+
       '<div class="pv-contacto"><small>Contacto</small>'+(contactoDe(g.prov) ? '<b>'+esc(contactoDe(g.prov))+'</b>' : '<span class="nd">Sin contacto todavía</span>')+'</div>'+
       '<div class="facts"><span>Modelos <b>'+g.ps.length+'</b></span><span>Categorías <b>'+cats.length+'</b></span>'+
         '<span>Incoterm <b>'+esc(Object.keys(incos).join(', '))+'</b></span>'+
