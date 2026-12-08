@@ -2247,7 +2247,9 @@ function cargar(){
     var yoU=USUARIOS.filter(function(u){ return u.id===YO; })[0]||{}, nom=String(yoU.nombre||'');
     nom = nom==='grupobma' ? 'Grupo BMA' : nom.charAt(0).toUpperCase()+nom.slice(1);
     $('cuenta-nom').textContent=nom;
-    Cuenta.poner($('cuenta'), {nombre:nom, detalle:CONSULTA?'Solo consulta':'Cuenta completa', salir:salirSesion});
+    Cuenta.poner($('cuenta'), {nombre:nom, detalle:CONSULTA?'Solo consulta':'Cuenta completa', salir:salirSesion,
+      // Pasar a Logística (pedido del usuario, 8-dic-2026): solo la cuenta de Carlos; allá entra con su cuenta de Logística.
+      apps: nom.toLowerCase()==='carlos' ? [{texto:'Ir a Logística', url:'https://grupobma.github.io/logistica/'}] : []});
     (D.decisiones||[]).forEach(function(d){ (DEC[d.user_id]||(DEC[d.user_id]={}))[d.producto_id]=d; });
     (D.historial||[]).forEach(function(h){ HIST[h.producto_id]=h; });
     $('login').hidden=true; $('app').hidden=false;
