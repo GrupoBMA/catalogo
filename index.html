@@ -1238,6 +1238,93 @@ function opcionesProv(){
       '<path d="M12 12.4l20-7.4 20 7.4v18.4L32 38 12 30.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
       '<path d="M12 12.4l20 7.4 20-7.4M32 19.8V38M21.6 8.6l20 7.4" fill="none" stroke="var(--hueco)" stroke-width="1.6" stroke-linejoin="round"/>'
   };
+  // Siluetas solo del catálogo (8-dic-2026, pedido del usuario: que la maquinaria tenga el mismo estilo relleno).
+  // Mismas reglas: viewBox 64×40, mirando a la derecha, piso en y=37, huecos con .h.
+  var ORUGA = function (x, w) {
+    return '<rect x="' + x + '" y="29" width="' + w + '" height="8" rx="4"/>' +
+      '<circle class="h" cx="' + (x + 4) + '" cy="33" r="2"/><circle class="h" cx="' + (x + w - 4) + '" cy="33" r="2"/>' +
+      '<circle class="h" cx="' + (x + w / 2) + '" cy="33" r="1.4"/>';
+  };
+  var GANCHO = TRAZO('M32 24v3.5a3 3 0 1 1-3 3', 1.8);
+  Object.assign(SIL, {
+    excavadora: ORUGA(4, 34) +
+      '<path d="M5 28V20h10v-8h11l2.6 8H36v8z"/><path class="h" d="M17.4 14h6.8l1.8 5.4h-8.6z"/>' +
+      TRAZO('M32 20L45 6.5l11 14', 4) +
+      '<path d="M52.6 18.4l6.8-1.6 2.2 9.4c.3 1.6-.6 2.8-2.2 2.8h-4.2z"/>',
+    retro: '<path d="M14 30V18h7V7h13l2.6 11H48v12z"/><path class="h" d="M23 9.2h9.4l2 8H23z"/>' +
+      TRAZO('M44 20l9 7', 3.4) + '<path d="M51 21.4h8.4l1.6 12.6h-10z"/>' +
+      TRAZO('M15 22L9 7.6 3.6 19', 3) + '<path d="M1.6 17.4l5.2.6-.8 6.4-4.6-1.6z"/>' +
+      RUEDA(22, 7) + RUEDA(43, 5.4),
+    minicargador: '<path d="M16 32V14h13.4l3.6 8V32z"/><path class="h" d="M19 16.4h9l2.6 6H19z"/>' +
+      TRAZO('M18 15l23 9', 3.2) + '<path d="M39 19.4h10.2l1.6 14.6H39z"/>' + LINEA('M41 21v11', 1) +
+      RUEDA(21, 5) + RUEDA(32, 5),
+    cargador: '<path d="M4 30v-9h10V7h12.4l2.6 11H40v12z"/><path class="h" d="M16.4 9.2h8.4l2 8H16.4z"/>' +
+      TRAZO('M36 18l13 8', 3.8) + '<path d="M47 19.6h12.4L61.4 35H47z"/>' + LINEA('M49.4 21.6v11.4', 1) +
+      RUEDA(13, 8) + RUEDA(37, 8),
+    dumper: '<path d="M5 30v-8h22v8z"/>' + TRAZO('M9 22V10h10', 2.4) + '<rect x="13" y="17" width="8" height="5" rx="1.5"/>' +
+      '<path d="M27 13h30l-6.4 15H30z"/>' + LINEA('M30 16h24', 1) +
+      RUEDA(14, 6) + RUEDA(46, 6),
+    trituradora: ORUGA(4, 38) +
+      '<path d="M7 9h28l-4 8H11z"/><path d="M9 17h32v12H9z"/>' + LINEA('M19 19v8M29 19v8', 1.1) +
+      TRAZO('M41 24l19-11', 3.2) + TRAZO('M48 21v8', 2),
+    apiladora: '<rect x="23" y="2" width="4.4" height="31" rx="1.2"/>' + LINEA('M25.2 3.6v28', 1) +
+      '<path d="M7 33V17c0-1 .8-1.8 1.8-1.8H23V33z"/>' + TRAZO('M9 16L4 5.6M2 6.4l4.2-1.8', 2.4) +
+      '<rect x="27.4" y="30.6" width="30" height="2.2" rx="1"/><rect x="27.4" y="21" width="2.6" height="11" rx="1"/>' +
+      RUEDA(13, 3.2) + '<circle cx="53" cy="35" r="2"/>',
+    telescopico: '<path d="M6 30v-9h36v9z"/><path d="M12 21V9h11l3 12z"/><path class="h" d="M14 11h7.6l2 8H14z"/>' +
+      TRAZO('M28 19L55 6', 4.6) + '<rect x="54" y="5" width="2.4" height="10" rx="1"/><rect x="54" y="13.4" width="9" height="1.8" rx=".9"/>' +
+      RUEDA(13, 7) + RUEDA(37, 7),
+    tijera: '<rect x="5" y="28" width="54" height="5" rx="1.4"/>' +
+      TRAZO('M12 28L52 18.6M12 18.6L52 28M12 18.6L52 9M12 9L52 18.6', 2.2) +
+      '<rect x="5" y="5.6" width="54" height="3.4" rx="1"/>' + TRAZO('M7 5.6V1.4h50v4.2M32 1.4v4.2', 1.4) +
+      '<circle cx="12" cy="34.4" r="2.6"/><circle cx="52" cy="34.4" r="2.6"/>',
+    mesa: '<rect x="5" y="11" width="54" height="4.4" rx="1.2"/><rect x="8" y="32" width="48" height="4.4" rx="1.2"/>' +
+      TRAZO('M13 15.4L51 32M13 32L51 15.4', 3) + TRAZO('M24 29l9-8', 2.2) +
+      '<circle class="h" cx="32" cy="23.7" r="1.6"/>',
+    grua: '<rect x="3" y="4" width="58" height="4" rx="1"/>' +
+      TRAZO('M10 8L5.6 34M10 8l4.4 26M54 8l-4.4 26M54 8l4.4 26', 2.6) +
+      TRAZO('M3.6 34.6h13M47.4 34.6h13', 2.4) +
+      '<rect x="27.6" y="8" width="8.8" height="6.4" rx="1.2"/>' + TRAZO('M32 14.4V24', 1.6) + GANCHO,
+    patinCarga: TRAZO('M14 29L7 6M3.6 7l6.6-2.4', 2.6) +
+      '<path d="M9.6 22h8.8v11H9.6z"/><rect x="16" y="29.6" width="45" height="3.6" rx="1.2"/>' +
+      '<circle cx="14" cy="34.4" r="2.8"/><circle class="h" cx="14" cy="34.4" r="1"/><circle cx="58" cy="35.2" r="1.8"/>',
+    podadora: TRAZO('M18 26L7 6M4 6.6l6.4-1.6', 2.6) +
+      '<path d="M13 26h34l4 6.4c.4.8-.2 1.6-1 1.6H12.4z"/><path d="M24 17h13v9H24z"/>' + LINEA('M27 20h7', 1) +
+      RUEDA(17, 4) + RUEDA(46, 4),
+    tractor: '<path d="M9 4h17.4v14H9z"/><path class="h" d="M11.4 6.4h12.6v9.2H11.4z"/>' +
+      '<path d="M24 16h28.6c1.6 0 2.8 1.2 2.8 2.8V28H24z"/>' + TRAZO('M44 16V8', 2.2) + LINEA('M30 19.4h20', 1) +
+      RUEDA(17, 11) + RUEDA(50, 6.4),
+    golf: '<rect x="7" y="2.6" width="42" height="2.6" rx="1.3"/>' + TRAZO('M11 5v14M44 5l4.6 14', 2) +
+      '<path d="M4 30v-7c0-2.2 1.8-4 4-4h33l9 4.6H58c1 0 1.8.8 1.8 1.8V30z"/>' +
+      '<rect x="13" y="11" width="10" height="9" rx="1.6"/>' + LINEA('M5 24.6h52', 1) +
+      RUEDA(14, 5.2) + RUEDA(49, 5.2),
+    revolvedora: '<path d="M3 30v-6h56v6z"/>' +
+      '<ellipse cx="22" cy="14.6" rx="16.4" ry="9" transform="rotate(-14 22 14.6)"/>' +
+      LINEA('M12 9.4l3.4 14M20 7.4l3.4 14.6M28 5.8l3 14.4', 1.2) +
+      '<path d="M43 24V10h11.4l3.2 14z"/><path class="h" d="M45.2 12h7.6l2 8.4h-9.6z"/>' +
+      RUEDA(14, 6) + RUEDA(48, 6),
+    rodillo: '<path d="M7 30V18h31v12z"/>' + TRAZO('M12 18V5h18v13', 2.2) +
+      '<rect x="17" y="13" width="8" height="5" rx="1.4"/>' +
+      '<path d="M36 22h9v4h-9z"/>' +
+      '<circle cx="48" cy="26.6" r="10.4"/><circle class="h" cx="48" cy="26.6" r="7"/><circle cx="48" cy="26.6" r="3"/>' +
+      RUEDA(16, 7),
+    aditamento: '<path d="M8 6h20v4c0 11 8.6 19 20.6 20.4L60 31.6 58.4 36H22C13.6 36 8 30 8 21.6z"/>' +
+      LINEA('M12 10v12c0 6 4.4 10 10.4 10H56', 1.2) +
+      '<path d="M57.6 31.4l5-1.2-.4 2.6zM56.8 34.6l5-1.2-.4 2.6z"/>' +
+      '<rect x="12" y="2" width="4" height="5" rx="1"/><rect x="21" y="2" width="4" height="5" rx="1"/>',
+    triciclo: '<rect x="4" y="13" width="17" height="8" rx="1.2"/>' + LINEA('M8 13v8M12.5 13v8M17 13v8', .9) +
+      ARO(13, 29.6, 7.4) + ARO(50, 29.6, 7.4) +
+      TRAZO('M13 29.6L28 24l13-12M41 12l9 17.6M28 24l-3-8', 2.8) +
+      '<rect x="21" y="13.4" width="9" height="3" rx="1.5"/>' + TRAZO('M38.6 8.4h6.4', 2.6),
+    pickup: '<path d="M3 30v-9h27V9.6h13.4L51 20h8.4c.9 0 1.6.7 1.6 1.6V30z"/>' +
+      '<path class="h" d="M33 12h9.4l5.4 7.4H33z"/>' + LINEA('M4 23h25', 1) +
+      RUEDA(15, 6) + RUEDA(49, 6),
+    refaccion: (function () {
+      var g = '';
+      for (var i = 0; i < 8; i++) g += '<rect x="29" y="5.6" width="6" height="6" rx="1" transform="rotate(' + (i * 45) + ' 32 20)"/>';
+      return g + '<circle cx="32" cy="20" r="11"/><circle class="h" cx="32" cy="20" r="4.6"/>';
+    })()
+  });
   function sinAcentos(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() }
   var FIGURAS = [
     ['pasto', /pasto|alfombra|cesped/], ['melamina', /melamin|mdf/],
@@ -1314,7 +1401,12 @@ function iconoClase(linea, cat){
 }
 // Clasificaciones que tienen silueta de Logística; las demás (casi toda la maquinaria) siguen con su dibujo de líneas.
 var SILUETA_DE={motocarro:'motocarro', mototaxi:'mototaxi', atv:'atv', utv:'utv', buggy:'gokart', moto:'cross', scooter:'patin',
-  bici:'bici', silla:'silla', montacargas:'montacargas', montacargasTT:'montacargas'};
+  bici:'bici', silla:'silla', montacargas:'montacargas', montacargasTT:'montacargas',
+  // dibujadas en el catálogo con el mismo estilo (8-dic-2026)
+  excavadora:'excavadora', retro:'retro', minicargador:'minicargador', cargador:'cargador', dumper:'dumper', trituradora:'trituradora',
+  apiladora:'apiladora', telescopico:'telescopico', tijera:'tijera', mesa:'mesa', grua:'grua', patin:'patinCarga', podadora:'podadora',
+  tractor:'tractor', golf:'golf', revolvedora:'revolvedora', rodillo:'rodillo', aditamento:'aditamento', triciclo:'triciclo',
+  pickup:'pickup', llave:'refaccion'};
 function svgIcono(clave){
   var s=SILUETA_DE[clave];
   if(s && window.Siluetas.SIL[s]) return '<svg class="sil" viewBox="0 0 64 40" aria-hidden="true">'+window.Siluetas.SIL[s]+'</svg>';
