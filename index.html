@@ -1187,8 +1187,7 @@ function renderListaProv(){
     return '<li class="prov-li'+(g.prov===state.provSel?' cur':'')+'"><button class="item prov-item" data-prov="'+esc(g.prov)+'">'+
       iconoHtml({prov:g.prov})+
       '<span class="item-name">'+esc(g.prov)+'</span>'+
-      '<span class="item-sub">'+g.ps.length+(g.ps.length===1?' modelo':' modelos')+' · '+nc+(nc===1?' categoría':' categorías')+'</span>'+
-      '<span class="item-side"><b>'+esc(rangoPrecios(g.ps).split(' a ')[0])+'</b>'+(rangoPrecios(g.ps).indexOf(' a ')>0?'desde':'')+'</span></button></li>';
+      '<span class="item-sub">'+g.ps.length+(g.ps.length===1?' modelo':' modelos')+' · '+nc+(nc===1?' categoría':' categorías')+'</span></button></li>';  // sin precio "desde" (pedido del usuario, 8-dic-2026)
   }).join('');
   $('list').innerHTML=html || '<li class="empty-list">Ningún producto coincide'+(state.q?' con “'+esc(state.q)+'”':' con estos filtros')+'.</li>';
 }
