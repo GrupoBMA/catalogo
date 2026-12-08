@@ -78,6 +78,10 @@ h1{margin:0;font-size:1.6rem;font-weight:600;letter-spacing:-.015em;line-height:
 .tags:not(:has(.lnk:not([hidden]))){display:none}
 .top-der{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:1 1 260px;max-width:360px}
 .top-der .search{width:100%;max-width:none;flex:none}
+/* Círculo de la cuenta arriba a la derecha, con el nombre a su izquierda (cuenta.js, igual que Logística y Administración; 8-dic-2026) */
+.cuenta{display:flex;align-items:center;gap:10px}
+.cuenta-nom{font-size:.9rem;font-weight:500;color:var(--muted)}
+.cta-pop{--text:var(--fg);--border:var(--line);--raised:var(--surface-2);--active:var(--line)}
 
 /* Tipos de producto: pestañas de familia y, debajo, solo los tipos de esa familia */
 .cats{display:flex;flex-direction:column;gap:12px}
@@ -232,6 +236,23 @@ h3{margin:0;font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:
   text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
 .list li.grupo-tit:hover{background:var(--surface-2)}
 .h-n:empty{display:none}
+/* Tarjetas de proveedor (consulta, ordenado por proveedor) */
+.prov-li{grid-template-columns:minmax(0,1fr) !important}
+.prov-item{grid-template-columns:52px minmax(0,1fr) auto;padding-right:12px}
+.prov-item .ico{grid-column:1;grid-row:1 / span 2;align-self:center;width:52px;height:44px}
+.pv-cat{display:flex;flex-direction:column;gap:8px}
+.pv-cat-tit{display:flex;align-items:center;gap:10px}
+.pv-cat-tit b{font-weight:600}
+.pv-lista{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pv-lista li+li{border-top:1px solid var(--line)}
+.pv-veh{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;text-align:left;transition:background-color .12s ease}
+.pv-veh .ph{width:52px;height:52px}
+@media (hover:hover){.pv-veh:hover{background:var(--surface-2)}}
+.pv-veh:active{transform:scale(.99)}
+.pv-nom{min-width:0;font-weight:500;display:flex;flex-direction:column;gap:2px}
+.pv-nom small{font-weight:400;font-size:.84rem;color:var(--muted)}
+.pv-veh .item-side{grid-column:auto;grid-row:auto}
+.pv-volver{font-weight:500;color:var(--accent);padding:4px 0}
 .main[data-vista="comparar"] .list-wrap{display:none}
 .main[data-vista="comparar"] .back{display:inline-flex}
 .cmp .x{display:block;font-size:.76rem;font-weight:500;color:var(--accent);margin-top:4px}
@@ -486,7 +507,7 @@ html.hoja-on,html.hoja-on body{overflow:hidden}
       </div>
     </div>
     <div class="top-der">
-      <button class="lnk" id="salir">Salir</button>
+      <div class="cuenta" id="cuenta"><span class="cuenta-nom" id="cuenta-nom"></span></div>
       <label class="search" for="q">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="Buscar modelo, proveedor o característica" autocomplete="off" aria-label="Buscar">
@@ -514,6 +535,7 @@ html.hoja-on,html.hoja-on body{overflow:hidden}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="cuenta.js"></script>
 <script>
 // Los datos viven en Supabase (esquema catalogo, sin acceso directo desde la API). Solo se leen con
 // public.catalogo_datos(), que exige una sesión de una cuenta dada de alta en catalogo.usuarios.
@@ -588,6 +610,45 @@ var CLASE_DEC = {si:'si', tal_vez:'tal', no:'no'};
 // Cuenta de consulta (Carlos, 8-dic-2026): ve todo, pero no califica; en Revisar solo ve las listas de la cuenta completa,
 // los filtros siempre a la vista y, en lugar de "Filtros", el botón "Ordenar por" (categoría o proveedor).
 var CONSULTA=false;
+// Ordenado por proveedor (solo consulta): a la izquierda una tarjeta por proveedor y a la derecha su ficha con sus vehículos
+// por categoría. provSel = proveedor elegido; provProd = vehículo abierto desde la ficha del proveedor.
+state.provSel=null; state.provProd=null;
+function modoProv(){ return CONSULTA && state.orden==='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
+function gruposProv(ps){
+  var out=[], idx={};
+  ps.forEach(function(p){ if(!(p.proveedor in idx)){ idx[p.proveedor]=out.length; out.push({prov:p.proveedor, ps:[]}); } out[idx[p.proveedor]].ps.push(p); });
+  return out;
+}
+function rangoPrecios(ps){
+  var con=ps.filter(function(p){ return !vacio(p.precio); });
+  if(!con.length) return 'Sin precio';
+  var mon={}; con.forEach(function(p){ mon[p.moneda||'']=1; });
+  if(Object.keys(mon).length>1) return 'Varias monedas';
+  var mn=con.reduce(function(a,b){ return b.precio<a.precio?b:a; }), mx=con.reduce(function(a,b){ return b.precio>a.precio?b:a; });
+  return mn.precio===mx.precio ? dinero(mn) : dinero(mn)+' a '+dinero(mx);
+}
+function fichaProveedor(g){
+  var cats=[], porCat={};
+  g.ps.forEach(function(p){ var k=p.linea+'|'+p.categoria; if(!porCat[k]){ porCat[k]=[]; cats.push(k); } porCat[k].push(p); });
+  var incos={}; g.ps.forEach(function(p){ var k=incotermCorto(p.incoterm)||'No indicado'; incos[k]=1; });
+  var ult=g.ps.map(function(p){ return p.fecha_precio?String(p.fecha_precio).slice(0,10):''; }).sort().pop();
+  var ultTxt=ult ? fechaPrecio({fecha_precio:ult}) : '';
+  return '<div class="d-nav"><button class="back" data-back>‹ Proveedores</button></div>'+
+    '<div class="d-head"><span class="eyebrow">Proveedor</span><h2>'+esc(g.prov)+'</h2>'+
+      '<div class="facts"><span>Modelos <b>'+g.ps.length+'</b></span><span>Categorías <b>'+cats.length+'</b></span>'+
+        '<span>Precios <b>'+esc(rangoPrecios(g.ps))+'</b></span><span>Incoterm <b>'+esc(Object.keys(incos).join(', '))+'</b></span>'+
+        (ultTxt?'<span>Última cotización <b>'+esc(ultTxt)+'</b></span>':'')+'</div></div>'+
+    cats.map(function(k){
+      var i=k.indexOf('|'), l=k.slice(0,i), c=k.slice(i+1), ps=porCat[k];
+      return '<div class="pv-cat"><div class="pv-cat-tit">'+iconoHtml({linea:l, cat:c})+'<b>'+esc(c)+'</b><span class="n">'+ps.length+'</span></div>'+
+        '<ul class="pv-lista">'+ps.map(function(p){
+          return '<li><button class="pv-veh" data-prov-prod="'+esc(p.id)+'">'+foto(p,'ph-list')+
+            '<span class="pv-nom">'+esc(p.nombre)+'<small>'+esc(p.modelo||'')+(resumen(p)?' · '+esc(resumen(p)):'')+'</small></span>'+
+            '<span class="item-side"><b>'+esc(dinero(p))+'</b>'+esc(incotermCorto(p.incoterm)||'')+
+              (fechaPrecio(p)?'<small class="fp">al '+esc(fechaPrecio(p))+'</small>':'')+'</span></button></li>';
+        }).join('')+'</ul></div>';
+    }).join('');
+}
 state.orden=(function(){ try{ return localStorage.getItem('catalogo.orden')==='proveedor'?'proveedor':'categoria'; }catch(e){ return 'categoria'; } })();
 state.rev=false; state.revSub='pendientes'; state.revQue=''; state.revDe=null; state.revActual=null; state.revEmpezado=false;
 // Configuración de Revisar (se recuerda en este navegador): por clasificación (default) o por proveedor,
@@ -965,6 +1026,7 @@ function armarFiltros(){
   $('filters').innerHTML=html;
 }
 function renderList(){
+  if(modoProv()) return renderListaProv();
   var ps=visibles(), html='', grupo=null;
   var deGrupo=function(p){ return state.orden==='proveedor' ? p.proveedor : p.linea+' · '+p.categoria; };
   var conTitulos=CONSULTA && ps.some(function(p){ return deGrupo(p)!==deGrupo(ps[0]); });
@@ -990,6 +1052,19 @@ function renderList(){
   $('list').innerHTML=html;
 }
 
+function renderListaProv(){
+  var gs=gruposProv(visibles());
+  if(!gs.some(function(g){ return g.prov===state.provSel; })){ state.provSel=gs.length?gs[0].prov:null; state.provProd=null; }
+  var html=gs.map(function(g){
+    var cats={}; g.ps.forEach(function(p){ cats[p.linea+'|'+p.categoria]=1; }); var nc=Object.keys(cats).length;
+    return '<li class="prov-li'+(g.prov===state.provSel?' cur':'')+'"><button class="item prov-item" data-prov="'+esc(g.prov)+'">'+
+      '<span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span>'+
+      '<span class="item-name">'+esc(g.prov)+'</span>'+
+      '<span class="item-sub">'+g.ps.length+(g.ps.length===1?' modelo':' modelos')+' · '+nc+(nc===1?' categoría':' categorías')+'</span>'+
+      '<span class="item-side"><b>'+esc(rangoPrecios(g.ps).split(' a ')[0])+'</b>'+(rangoPrecios(g.ps).indexOf(' a ')>0?'desde':'')+'</span></button></li>';
+  }).join('');
+  $('list').innerHTML=html || '<li class="empty-list">Ningún producto coincide'+(state.q?' con “'+esc(state.q)+'”':' con estos filtros')+'.</li>';
+}
 function spec(lbl,v){
   return '<div class="spec"><small>'+esc(lbl)+'</small><span'+(vacio(v)?' class="nd">No indicado':'>'+esc(valor(v)))+'</span></div>';
 }
@@ -1648,6 +1723,12 @@ function renderDetail(){
     $('detail').innerHTML=vistaMazo(); activarArrastre(); state.animate=false; return;
   }
   if(state.vista==='comparar') html=comparacion();
+  else if(modoProv()){
+    var g=gruposProv(visibles()).filter(function(x){ return x.prov===state.provSel; })[0];
+    var pp=state.provProd && producto(state.provProd);
+    if(pp && g && g.ps.some(function(x){ return x.id===pp.id; })) html=ficha(pp).replace(/<button class="back" data-back>[^<]*<\/button>/, '<button class="pv-volver" data-prov-volver>‹ '+esc(g.prov)+'</button>');
+    else { state.provProd=null; html=g?fichaProveedor(g):'<p class="hint">Escoge un proveedor.</p>'; }
+  }
   else { var p=producto(state.sel); html=p?ficha(p):'<p class="hint">Escoge un producto para ver su ficha.</p>'; }
   $('main').setAttribute('data-vista', state.vista);
   $('detail').innerHTML='<div class="detail-in'+(state.animate?' enter':'')+'">'+html+'</div>';
@@ -1677,13 +1758,16 @@ window.addEventListener('resize', ajustarAlto);
 function pasoFicha(d){
   var ps=visibles(), i=ps.map(function(x){ return x.id; }).indexOf(state.sel), j=i+d;
   if(i<0 || j<0 || j>=ps.length) return;
-  state.sel=ps[j].id; renderList(); renderDetail(); $('detail').scrollTop=0;
+  state.sel=ps[j].id;
+  if(modoProv()){ state.provProd=ps[j].id; state.provSel=ps[j].proveedor; }
+  renderList(); renderDetail(); $('detail').scrollTop=0;
   var it=document.querySelector('.list li.cur'); if(it) it.scrollIntoView({block:'nearest'});
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
   if(state.modo==='menu' || state.vista!=='ficha' || (state.rev && state.revSub==='pendientes') || !$('hoja').hidden) return;
   if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) return;
+  if(modoProv() && !state.provProd) return;
   pasoFicha(e.key==='ArrowLeft'?-1:1); e.preventDefault();
 });
 function borrarBusqueda(){ state.q=''; $('q').value=''; }
@@ -1886,6 +1970,8 @@ $('list').addEventListener('click',function(e){
   var fv=e.target.closest('[data-fav-id]'); if(fv){ alternarFav(fv.getAttribute('data-fav-id')); return; }
   var pk=e.target.closest('[data-pick]');
   if(pk){ alternar(pk.getAttribute('data-pick')); renderList(); renderBar(); if(state.vista==='comparar' || producto(state.sel)) renderDetail(); return; }
+  var pv=e.target.closest('[data-prov]');
+  if(pv){ state.provSel=pv.getAttribute('data-prov'); state.provProd=null; mostrar('ficha'); renderList(); renderDetail(); renderBar(); $('detail').scrollTop=0; return; }
   var b=e.target.closest('.item'); if(!b) return;
   state.sel=b.getAttribute('data-id'); mostrar('ficha'); renderList(); renderDetail(); renderBar(); $('detail').scrollTop=0;
 });
@@ -1922,6 +2008,9 @@ $('detail').addEventListener('click',function(e){
     return;
   }
   var fv=e.target.closest('[data-fav-id]'); if(fv){ alternarFav(fv.getAttribute('data-fav-id')); return; }
+  var pvp=e.target.closest('[data-prov-prod]');
+  if(pvp){ state.provProd=state.sel=pvp.getAttribute('data-prov-prod'); state.animate=true; renderDetail(); $('detail').scrollTop=0; if(esCelular.matches) window.scrollTo(0,0); return; }
+  if(e.target.closest('[data-prov-volver]')){ state.provProd=null; state.animate=true; renderDetail(); $('detail').scrollTop=0; return; }
   var pa=e.target.closest('[data-paso]');
   if(pa){ pasoFicha(+pa.getAttribute('data-paso')); return; }
   if(e.target.closest('[data-back]')){ $('main').setAttribute('data-show','list'); if(state.vista==='comparar') state.vista='ficha'; renderList(); renderDetail(); renderBar(); return; }
@@ -1951,7 +2040,7 @@ document.addEventListener('keydown',function(e){
 // Cada cambio de pantalla deja una entrada en el historial con una copia del estado; "atrás" la restaura.
 // Dentro de la misma pantalla (filtros, otro producto en la computadora) solo se actualiza la entrada.
 var NAV_CAMPOS=['modo','linea','cat','propio','fav','rev','pag','cmpModo','revSub','revEmpezado','revQue','revDe',
-                'cmpQue','q','sel','vista','filtros','filtrosAbiertos'];
+                'cmpQue','q','sel','vista','filtros','filtrosAbiertos','provSel','provProd'];
 var navHuella=null, navRestaurando=false, navIgnorar=false;
 function navEstado(){
   var s={}; NAV_CAMPOS.forEach(function(k){ s[k]=state[k]; });
@@ -2010,6 +2099,11 @@ function cargar(){
     YO=D.yo; USUARIOS=D.usuarios||[]; DEC={}; HIST={};
     CONSULTA=(USUARIOS.filter(function(u){ return u.id===YO; })[0]||{}).rol==='consulta';
     document.documentElement.classList.toggle('consulta', CONSULTA); CAT_IDX=null;
+    // Círculo de la cuenta: "grupobma" se ve como "Grupo BMA"; las demás con mayúscula inicial ("Carlos").
+    var yoU=USUARIOS.filter(function(u){ return u.id===YO; })[0]||{}, nom=String(yoU.nombre||'');
+    nom = nom==='grupobma' ? 'Grupo BMA' : nom.charAt(0).toUpperCase()+nom.slice(1);
+    $('cuenta-nom').textContent=nom;
+    Cuenta.poner($('cuenta'), {nombre:nom, detalle:CONSULTA?'Solo consulta':'Cuenta completa', salir:salirSesion});
     (D.decisiones||[]).forEach(function(d){ (DEC[d.user_id]||(DEC[d.user_id]={}))[d.producto_id]=d; });
     (D.historial||[]).forEach(function(h){ HIST[h.producto_id]=h; });
     $('login').hidden=true; $('app').hidden=false;
@@ -2027,9 +2121,10 @@ $('login-form').addEventListener('submit',function(e){
     $('l-pass').value=''; cargar();
   });
 });
-$('salir').addEventListener('click',function(){
+function salirSesion(){
+  Cuenta.quitar();
   sb.auth.signOut().then(function(){ D={categorias:{},etiquetas:{},productos:[]}; FAV={}; DEC={}; HIST={}; DESHACER=[]; YO=null; TODOS=[]; PAGINAS=[]; state.fav=false; state.rev=false; state.pag=false; state.cmpModo=false; state.modo='menu'; state.revDe=null; arrancado=false; state.comp=[]; verLogin(); });
-});
+}
 
 // Solo en la computadora (localhost): si existe datos/productos.json (lo genera build_catalogo.py),
 // aparece el botón para reemplazar con él lo que hay en Supabase.
