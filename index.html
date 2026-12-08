@@ -253,6 +253,24 @@ h3{margin:0;font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:
 .pv-nom small{font-weight:400;font-size:.84rem;color:var(--muted)}
 .pv-veh .item-side{grid-column:auto;grid-row:auto}
 .pv-volver{font-weight:500;color:var(--accent);padding:4px 0}
+.pv-tit{display:flex;align-items:center;gap:12px}
+.pv-tit .ico{width:52px;height:44px}
+.pv-contacto{display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.pv-contacto small{font-size:.74rem;color:var(--muted)}
+.pv-contacto b{font-weight:500;font-variant-numeric:tabular-nums}
+.pv-contacto .nd{color:var(--faint)}
+/* Ordenado por categoría (consulta): categorías con ícono que se abren y dentro sus vehículos en tarjetas */
+.list li.cat-li{display:block}
+.list li.cat-li:hover{background:none}
+.cat-cab{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;text-align:left;transition:background-color .12s ease}
+@media (hover:hover){.cat-cab:hover{background:var(--surface-2)}}
+.cat-li.abierta .cat-cab{background:var(--surface-2)}
+.cat-nom{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;font-weight:600;line-height:1.25}
+.cat-nom small{font-size:.72rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.cat-cab i{font-style:normal;color:var(--faint)}
+.cat-vehs{margin:8px 10px 12px;border-radius:12px}
+.cat-vehs li.cur{background:var(--accent-soft)}
+.cat-vehs li.cur .pv-nom{color:var(--accent)}
 .main[data-vista="comparar"] .list-wrap{display:none}
 .main[data-vista="comparar"] .back{display:inline-flex}
 .cmp .x{display:block;font-size:.76rem;font-weight:500;color:var(--accent);margin-top:4px}
@@ -613,6 +631,28 @@ var CONSULTA=false;
 // Ordenado por proveedor (solo consulta): a la izquierda una tarjeta por proveedor y a la derecha su ficha con sus vehículos
 // por categoría. provSel = proveedor elegido; provProd = vehículo abierto desde la ficha del proveedor.
 state.provSel=null; state.provProd=null;
+function modoCat(){ return CONSULTA && state.orden!=='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
+// Categorías abiertas en la lista (ordenado por categoría). La del vehículo elegido se abre sola.
+state.catAbiertas={};
+function renderListaCat(){
+  var ps=visibles(), grupos=[], idx={};
+  ps.forEach(function(p){ var k=p.linea+'|'+p.categoria; if(!(k in idx)){ idx[k]=grupos.length; grupos.push({k:k, l:p.linea, c:p.categoria, ps:[]}); } grupos[idx[k]].ps.push(p); });
+  var selP=producto(state.sel);
+  if(grupos.length===1) state.catAbiertas[grupos[0].k]=true;
+  else if(selP && !Object.keys(state.catAbiertas).some(function(k){ return state.catAbiertas[k]; })) state.catAbiertas[selP.linea+'|'+selP.categoria]=true;
+  var html=grupos.map(function(g){
+    var ab=!!state.catAbiertas[g.k];
+    return '<li class="cat-li'+(ab?' abierta':'')+'"><button class="cat-cab" data-cat-abrir="'+esc(g.k)+'" aria-expanded="'+ab+'">'+iconoHtml({linea:g.l, cat:g.c})+
+        '<span class="cat-nom"><small>'+esc(g.l)+'</small>'+esc(g.c)+'</span><span class="n">'+g.ps.length+'</span><i aria-hidden="true">'+(ab?'▴':'▾')+'</i></button>'+
+      (ab ? '<ul class="pv-lista cat-vehs">'+g.ps.map(function(p){
+        return '<li'+(p.id===state.sel && state.vista==='ficha'?' class="cur"':'')+'><button class="pv-veh" data-veh="'+esc(p.id)+'">'+foto(p,'ph-list')+
+          '<span class="pv-nom">'+esc(p.nombre)+'<small>'+esc(p.proveedor)+(p.modelo?' · '+esc(p.modelo):'')+'</small></span>'+
+          '<span class="item-side"><b>'+esc(dinero(p))+'</b>'+esc(incotermCorto(p.incoterm)||'')+
+            (fechaPrecio(p)?'<small class="fp">al '+esc(fechaPrecio(p))+'</small>':'')+'</span></button></li>';
+      }).join('')+'</ul>' : '')+'</li>';
+  }).join('');
+  $('list').innerHTML=html || '<li class="empty-list">Ningún producto coincide'+(state.q?' con “'+esc(state.q)+'”':' con estos filtros')+'.</li>';
+}
 function modoProv(){ return CONSULTA && state.orden==='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
 function gruposProv(ps){
   var out=[], idx={};
@@ -627,6 +667,7 @@ function rangoPrecios(ps){
   var mn=con.reduce(function(a,b){ return b.precio<a.precio?b:a; }), mx=con.reduce(function(a,b){ return b.precio>a.precio?b:a; });
   return mn.precio===mx.precio ? dinero(mn) : dinero(mn)+' a '+dinero(mx);
 }
+function contactoDe(prov){ var x=(D.proveedores||{})[prov]; return x && x.contacto || ''; }
 function fichaProveedor(g){
   var cats=[], porCat={};
   g.ps.forEach(function(p){ var k=p.linea+'|'+p.categoria; if(!porCat[k]){ porCat[k]=[]; cats.push(k); } porCat[k].push(p); });
@@ -634,9 +675,10 @@ function fichaProveedor(g){
   var ult=g.ps.map(function(p){ return p.fecha_precio?String(p.fecha_precio).slice(0,10):''; }).sort().pop();
   var ultTxt=ult ? fechaPrecio({fecha_precio:ult}) : '';
   return '<div class="d-nav"><button class="back" data-back>‹ Proveedores</button></div>'+
-    '<div class="d-head"><span class="eyebrow">Proveedor</span><h2>'+esc(g.prov)+'</h2>'+
+    '<div class="d-head"><span class="eyebrow">Proveedor</span><div class="pv-tit"><span class="ico ini">'+esc(iniciales(g.prov)||'?')+'</span><h2>'+esc(g.prov)+'</h2></div>'+
+      '<div class="pv-contacto"><small>Contacto</small>'+(contactoDe(g.prov) ? '<b>'+esc(contactoDe(g.prov))+'</b>' : '<span class="nd">Sin contacto todavía</span>')+'</div>'+
       '<div class="facts"><span>Modelos <b>'+g.ps.length+'</b></span><span>Categorías <b>'+cats.length+'</b></span>'+
-        '<span>Precios <b>'+esc(rangoPrecios(g.ps))+'</b></span><span>Incoterm <b>'+esc(Object.keys(incos).join(', '))+'</b></span>'+
+        '<span>Incoterm <b>'+esc(Object.keys(incos).join(', '))+'</b></span>'+
         (ultTxt?'<span>Última cotización <b>'+esc(ultTxt)+'</b></span>':'')+'</div></div>'+
     cats.map(function(k){
       var i=k.indexOf('|'), l=k.slice(0,i), c=k.slice(i+1), ps=porCat[k];
@@ -1027,6 +1069,7 @@ function armarFiltros(){
 }
 function renderList(){
   if(modoProv()) return renderListaProv();
+  if(modoCat()) return renderListaCat();
   var ps=visibles(), html='', grupo=null;
   var deGrupo=function(p){ return state.orden==='proveedor' ? p.proveedor : p.linea+' · '+p.categoria; };
   var conTitulos=CONSULTA && ps.some(function(p){ return deGrupo(p)!==deGrupo(ps[0]); });
@@ -1760,7 +1803,9 @@ function pasoFicha(d){
   if(i<0 || j<0 || j>=ps.length) return;
   state.sel=ps[j].id;
   if(modoProv()){ state.provProd=ps[j].id; state.provSel=ps[j].proveedor; }
+  if(modoCat()) state.catAbiertas[ps[j].linea+'|'+ps[j].categoria]=true;
   renderList(); renderDetail(); $('detail').scrollTop=0;
+  var cv=document.querySelector('.cat-vehs li.cur'); if(cv) cv.scrollIntoView({block:'nearest'});
   var it=document.querySelector('.list li.cur'); if(it) it.scrollIntoView({block:'nearest'});
 }
 document.addEventListener('keydown',function(e){
@@ -1970,6 +2015,10 @@ $('list').addEventListener('click',function(e){
   var fv=e.target.closest('[data-fav-id]'); if(fv){ alternarFav(fv.getAttribute('data-fav-id')); return; }
   var pk=e.target.closest('[data-pick]');
   if(pk){ alternar(pk.getAttribute('data-pick')); renderList(); renderBar(); if(state.vista==='comparar' || producto(state.sel)) renderDetail(); return; }
+  var ca=e.target.closest('[data-cat-abrir]');
+  if(ca){ var k=ca.getAttribute('data-cat-abrir'); state.catAbiertas[k]=!state.catAbiertas[k]; renderList(); return; }
+  var vh=e.target.closest('[data-veh]');
+  if(vh){ state.sel=vh.getAttribute('data-veh'); mostrar('ficha'); renderList(); renderDetail(); renderBar(); $('detail').scrollTop=0; return; }
   var pv=e.target.closest('[data-prov]');
   if(pv){ state.provSel=pv.getAttribute('data-prov'); state.provProd=null; mostrar('ficha'); renderList(); renderDetail(); renderBar(); $('detail').scrollTop=0; return; }
   var b=e.target.closest('.item'); if(!b) return;
