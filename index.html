@@ -665,9 +665,13 @@ var BUCKET='catalogo-fotos', FOTO={}, fotosVencen=0;
 function pedirFotos(){
   var nombres=TODOS.map(function(p){ return p.foto; }).filter(function(f,i,a){ return f && a.indexOf(f)===i; });
   if(!nombres.length) return Promise.resolve();
-  return sb.storage.from(BUCKET).createSignedUrls(nombres, 6*3600).then(function(r){
-    if(r.error) return;
-    FOTO={}; (r.data||[]).forEach(function(x){ if(x.signedUrl) FOTO[x.path]=x.signedUrl; });
+  // Supabase acepta máximo 1,000 por petición: se piden en partes de 500.
+  var partes=[]; for(var i=0;i<nombres.length;i+=500) partes.push(nombres.slice(i,i+500));
+  return Promise.all(partes.map(function(ps){ return sb.storage.from(BUCKET).createSignedUrls(ps, 6*3600); })).then(function(rs){
+    var nuevo={}, ok=false;
+    rs.forEach(function(r){ if(r.error) return; ok=true; (r.data||[]).forEach(function(x){ if(x.signedUrl) nuevo[x.path]=x.signedUrl; }); });
+    if(!ok) return;
+    FOTO=nuevo;
     fotosVencen=Date.now()+5*3600*1000;
     renderList(); renderDetail();
   });
