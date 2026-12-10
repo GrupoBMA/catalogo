@@ -435,6 +435,8 @@ html.hoja-on,html.hoja-on body{overflow:hidden}
 .hoja-x{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:999px;display:grid;place-items:center;color:var(--muted);background:var(--surface-2)}
 .hoja-lista{overflow-y:auto;overscroll-behavior:contain;padding:6px 8px 14px}
 .h-grupo+.h-grupo{margin-top:6px}
+.h-tit-linea{font-size:.95rem;font-weight:700;color:var(--fg);padding:14px 10px 2px}
+.h-tit-linea:first-child{padding-top:4px}
 .h-tit-grupo{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:12px 10px 6px}
 .h-op{display:flex;align-items:center;gap:12px;width:100%;padding:7px 10px;border-radius:12px;transition:background-color .12s ease}
 .h-op:hover{background:var(--surface-2)}
@@ -780,7 +782,8 @@ function fichaProveedor(g){
         }).join('')+'</ul></div>';
     }).join('');
 }
-state.orden=(function(){ try{ return localStorage.getItem('catalogo.orden')==='proveedor'?'proveedor':'categoria'; }catch(e){ return 'categoria'; } })();
+// Ordenar por: proveedor de entrada (pedido del usuario, 10-dic-2026); se recuerda lo que se escoja.
+state.orden=(function(){ try{ return localStorage.getItem('catalogo.orden')==='categoria'?'categoria':'proveedor'; }catch(e){ return 'proveedor'; } })();
 state.rev=false; state.revSub='pendientes'; state.revQue=''; state.revDe=null; state.revActual=null; state.revEmpezado=false;
 // Configuración de Revisar (se recuerda en este navegador): por clasificación (default) o por proveedor,
 // y qué incoterms entran (default: solo FOB).
@@ -926,20 +929,22 @@ function foto(p, clase){
 var esCelular = window.matchMedia('(max-width:820px)');
 
 // Tipos de la línea elegida que tienen productos, agrupados por familia.
-function familias(){
-  var out=[], cats=D.categorias[state.linea]||{};
+// SUNL y Alzator juntos en el Catálogo de la cuenta completa (10-dic-2026): familias de las dos líneas, cada una con su línea.
+function familiasTodas(){ return CONSULTA ? familias() : [].concat.apply([], Object.keys(D.categorias).map(function(l){ return familias(l); })); }
+function familias(lin){
+  var linea=lin||state.linea, out=[], cats=D.categorias[linea]||{};
   Object.keys(cats).forEach(function(fam){
     var tipos=Object.keys(cats[fam]).map(function(c){
-      return {cat:c, n:D.productos.filter(function(p){ return p.linea===state.linea && p.categoria===c; }).length};
+      return {cat:c, n:D.productos.filter(function(p){ return p.linea===linea && p.categoria===c; }).length};
     }).filter(function(t){ return t.n; });
-    if(tipos.length) out.push({fam:fam, tipos:tipos});
+    if(tipos.length) out.push({fam:fam, tipos:tipos, linea:linea});
   });
   // Al final, "Propios": los productos de la página de esa línea (sunldemexico.com / alzator.com.mx).
   var orden=[]; Object.keys(cats).forEach(function(fam){ orden=orden.concat(Object.keys(cats[fam])); });
-  var pc={}; PAGINAS.forEach(function(p){ if(p.linea===state.linea) pc[p.categoria]=(pc[p.categoria]||0)+1; });
+  var pc={}; PAGINAS.forEach(function(p){ if(p.linea===linea) pc[p.categoria]=(pc[p.categoria]||0)+1; });
   var tp=Object.keys(pc).sort(function(a,b){ var x=orden.indexOf(a), y=orden.indexOf(b); return (x<0?999:x)-(y<0?999:y) || a.localeCompare(b,'es'); })
     .map(function(c){ return {cat:c, n:pc[c]}; });
-  if(tp.length) out.push({fam:FAM_PROPIOS, tipos:tp, propio:true});
+  if(tp.length) out.push({fam:FAM_PROPIOS, tipos:tp, propio:true, linea:linea});
   return out;
 }
 var FAM_PROPIOS='Propios';
@@ -1012,7 +1017,7 @@ function visibles(){
     var ws=palabras(state.q);
     return ordenar(TODOS.filter(function(p){ return coincide(p, ws); }), porLineaTipo);
   }
-  if(catProv()) return ordenar(D.productos.filter(function(p){ return p.linea===state.linea; }), porPrecio);
+  if(catProv()) return ordenar(D.productos.slice(), porPrecio);
   return ordenar(enCategoria().filter(pasaFiltros), porPrecio);
 }
 // Resumen corto de un producto: lo que más sirve para distinguirlo de los demás de su tipo.
@@ -1029,6 +1034,12 @@ function resumen(p){
 }
 
 function renderLineas(){
+  if(!CONSULTA){
+    // Cuenta completa: sin pestañas SUNL / Alzator; "Catálogo" (las dos juntas) y Favoritos.
+    $('lineas').innerHTML='<button role="tab" data-todo aria-selected="'+(!state.fav && !state.q && !state.pag)+'">Catálogo <span class="n">'+D.productos.length.toLocaleString('es-MX')+'</span></button>'+
+      '<button role="tab" data-favs aria-selected="'+state.fav+'"><span class="star-i">★</span> Favoritos <span class="n">'+nFav()+'</span></button>';
+    return;
+  }
   $('lineas').innerHTML=Object.keys(D.categorias).map(function(l){
     var n=TODOS.filter(function(p){ return p.linea===l; }).length;
     return '<button role="tab" data-linea="'+l+'" aria-selected="'+(!mixta() && state.linea===l)+'">'+l+' <span class="n">'+n+'</span></button>';
@@ -1049,12 +1060,12 @@ function renderCats(){
   if(catProv()){ $('cats').innerHTML='<div class="fam-row">'+ordBtn+'</div>'; return; }
   // Una sola lista para escoger la clasificación (decisión del usuario, 8-dic-2026): abre la lista propia (#hoja),
   // agrupada por familia y con el dibujo de cada una. Antes eran pestañas de familia y botones de tipo.
-  var fs=familias(), actual=fs.filter(function(f){ return !!f.propio===!!state.propio && f.tipos.some(function(t){ return t.cat===state.cat; }); })[0] || fs[0];
+  var fs=familiasTodas(), actual=fs.filter(function(f){ return f.linea===state.linea && !!f.propio===!!state.propio && f.tipos.some(function(t){ return t.cat===state.cat; }); })[0] || fs[0];
   if(!actual){ $('cats').innerHTML=''; return; }
   var t=actual.tipos.filter(function(x){ return x.cat===state.cat; })[0], nom=mixta()||!t ? 'Escoger clasificación' : t.cat;
   $('cats').innerHTML='<button class="rv-elegir cat-elegir" data-hoja-abrir="catalogo" aria-haspopup="dialog">'+
     (mixta()||!t ? '' : iconoHtml({linea:state.linea, cat:t.cat}))+
-    '<span class="ce-txt">'+(mixta()||!t ? '' : '<small>'+esc(actual.fam)+'</small>')+'<b>'+esc(nom)+'</b></span>'+
+    '<span class="ce-txt">'+(mixta()||!t ? '' : '<small>'+(CONSULTA?'':esc(actual.linea)+' · ')+esc(actual.fam)+'</small>')+'<b>'+esc(nom)+'</b></span>'+
     (mixta()||!t ? '' : '<span class="n">'+t.n+'</span>')+'<i aria-hidden="true">▾</i></button>'+ordBtn;
 }
 function botonOrden(){
@@ -1702,10 +1713,12 @@ function abrirHoja(tipo){
       filaHoja('proveedor','Proveedor (y dentro, por categoría)','','<span class="ico ini">AZ</span>',state.orden==='proveedor',true)+'</div>';
   } else if(HOJA_TIPO==='catalogo'){
     sub='El número es cuántos modelos hay';
-    familias().forEach(function(f){
+    var linAnt=null;
+    familiasTodas().forEach(function(f){
+      if(!CONSULTA && f.linea!==linAnt){ linAnt=f.linea; html+='<div class="h-tit-linea">'+esc(f.linea)+'</div>'; }
       html+='<div class="h-grupo"><div class="h-tit-grupo">'+esc(f.fam)+'</div>'+f.tipos.map(function(t){
-        var v=(f.propio?'P|':'|')+t.cat;
-        return filaHoja(v, t.cat, t.n, iconoHtml({linea:state.linea, cat:t.cat}), !mixta() && state.cat===t.cat && !!state.propio===!!f.propio, true);
+        var v=f.linea+'|'+(f.propio?'P':'')+'|'+t.cat;
+        return filaHoja(v, t.cat, t.n, iconoHtml({linea:f.linea, cat:t.cat}), !mixta() && state.linea===f.linea && state.cat===t.cat && !!state.propio===!!f.propio, true);
       }).join('')+'</div>';
     });
   } else if(HOJA_TIPO==='comparar'){
@@ -1765,8 +1778,9 @@ document.addEventListener('click',function(e){
     cerrarHoja(); render(); return;
   }
   if(HOJA_TIPO==='catalogo'){
-    var cv=o.getAttribute('data-hoja-val'), ci=cv.indexOf('|');
-    cerrarHoja(); elegirCategoria(cv.slice(ci+1), cv.slice(0,ci)==='P'); state.animate=true; $('main').setAttribute('data-show','list'); render(); return;
+    var cv=o.getAttribute('data-hoja-val'), ci=cv.indexOf('|'), cj=cv.indexOf('|', ci+1);
+    state.linea=cv.slice(0,ci);
+    cerrarHoja(); elegirCategoria(cv.slice(cj+1), cv.slice(ci+1,cj)==='P'); state.animate=true; $('main').setAttribute('data-show','list'); render(); return;
   }
   if(HOJA_TIPO==='comparar'){
     state.cmpQue=o.getAttribute('data-hoja-val'); state.filtros={};
@@ -2088,6 +2102,7 @@ $('ir-menu').addEventListener('click',function(){ irMenu(); render(); window.scr
 $('lineas').addEventListener('click',function(e){
   if(e.target.closest('[data-pag]')){ verPaginas(); state.animate=true; $('main').setAttribute('data-show','list'); render(); return; }
   if(e.target.closest('[data-rev]')){ verRevisar('pendientes'); state.animate=true; $('main').setAttribute('data-show', esCelular.matches?'detail':'list'); render(); return; }
+  if(e.target.closest('[data-todo]')){ if(state.cat) elegirCategoria(state.cat, state.propio); else elegirLinea(state.linea); state.animate=true; $('main').setAttribute('data-show','list'); render(); return; }
   if(e.target.closest('[data-favs]')){ verFavoritos(); state.animate=true; $('main').setAttribute('data-show','list'); render(); return; }
   var b=e.target.closest('[data-linea]'); if(!b) return; elegirLinea(b.getAttribute('data-linea')); state.animate=true; $('main').setAttribute('data-show','list'); render(); });
 $('cats').addEventListener('click',function(e){
