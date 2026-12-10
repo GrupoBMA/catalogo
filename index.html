@@ -714,8 +714,13 @@ var CONSULTA=false;
 // Ordenado por proveedor (solo consulta): a la izquierda una tarjeta por proveedor y a la derecha su ficha con sus vehículos
 // por categoría. provSel = proveedor elegido; provProd = vehículo abierto desde la ficha del proveedor.
 state.provSel=null; state.provProd=null;
-function ordenEf(){ return CONSULTA && state.rev ? state.orden : 'categoria'; }
-function modoCat(){ return CONSULTA && ordenEf()!=='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
+// Catálogo de la cuenta completa ordenado por proveedor (pedido del usuario, 10-dic-2026): tarjetas de proveedor con su logo,
+// como en Revisar de la cuenta de consulta. Ordenado por categoría, el Catálogo queda como siempre.
+function catNormal(){ return !CONSULTA && state.modo==='catalogo' && !state.rev && !state.fav && !state.pag && !state.cmpModo && !state.q; }
+function catProv(){ return catNormal() && state.orden==='proveedor'; }
+function ordenable(){ return CONSULTA || catProv(); }
+function ordenEf(){ return state.rev ? state.orden : catProv() ? 'proveedor' : 'categoria'; }
+function modoCat(){ return ordenable() && ordenEf()!=='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
 // Categorías abiertas en la lista (ordenado por categoría). La del vehículo elegido se abre sola.
 state.catAbiertas={};
 function renderListaCat(){
@@ -737,7 +742,7 @@ function renderListaCat(){
   }).join('');
   $('list').innerHTML=html || '<li class="empty-list">Ningún producto coincide'+(state.q?' con “'+esc(state.q)+'”':' con estos filtros')+'.</li>';
 }
-function modoProv(){ return CONSULTA && ordenEf()==='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
+function modoProv(){ return ordenable() && ordenEf()==='proveedor' && !state.cmpModo && !(state.rev && state.revSub==='pendientes'); }
 function gruposProv(ps){
   var out=[], idx={};
   ps.forEach(function(p){ if(!(p.proveedor in idx)){ idx[p.proveedor]=out.length; out.push({prov:p.proveedor, ps:[]}); } out[idx[p.proveedor]].ps.push(p); });
@@ -980,7 +985,7 @@ function idxCat(p){
 function porCategoria(a,b){ return (idxCat(a)-idxCat(b)) || porPrecio(a,b); }
 function porProveedor(a,b){ return a.proveedor.localeCompare(b.proveedor,'es') || porCategoria(a,b); }
 // La cuenta de consulta ordena con "Ordenar por"; las demás, como siempre.
-function ordenar(ps, normal){ return ps.sort(CONSULTA ? (ordenEf()==='proveedor' ? porProveedor : porCategoria) : normal); }
+function ordenar(ps, normal){ return ps.sort(ordenable() ? (ordenEf()==='proveedor' ? porProveedor : porCategoria) : normal); }
 function porLineaTipo(a,b){
   var lineas=Object.keys(D.categorias);
   return (lineas.indexOf(a.linea)-lineas.indexOf(b.linea)) || a.categoria.localeCompare(b.categoria,'es') || porPrecio(a,b);
@@ -1007,6 +1012,7 @@ function visibles(){
     var ws=palabras(state.q);
     return ordenar(TODOS.filter(function(p){ return coincide(p, ws); }), porLineaTipo);
   }
+  if(catProv()) return ordenar(D.productos.filter(function(p){ return p.linea===state.linea; }), porPrecio);
   return ordenar(enCategoria().filter(pasaFiltros), porPrecio);
 }
 // Resumen corto de un producto: lo que más sirve para distinguirlo de los demás de su tipo.
@@ -1039,6 +1045,8 @@ function renderCats(){
     return;
   }
   if(state.fav || state.pag){ $('cats').innerHTML=''; return; }
+  var ordBtn=catNormal() ? botonOrden() : '';
+  if(catProv()){ $('cats').innerHTML='<div class="fam-row">'+ordBtn+'</div>'; return; }
   // Una sola lista para escoger la clasificación (decisión del usuario, 8-dic-2026): abre la lista propia (#hoja),
   // agrupada por familia y con el dibujo de cada una. Antes eran pestañas de familia y botones de tipo.
   var fs=familias(), actual=fs.filter(function(f){ return !!f.propio===!!state.propio && f.tipos.some(function(t){ return t.cat===state.cat; }); })[0] || fs[0];
@@ -1047,7 +1055,11 @@ function renderCats(){
   $('cats').innerHTML='<button class="rv-elegir cat-elegir" data-hoja-abrir="catalogo" aria-haspopup="dialog">'+
     (mixta()||!t ? '' : iconoHtml({linea:state.linea, cat:t.cat}))+
     '<span class="ce-txt">'+(mixta()||!t ? '' : '<small>'+esc(actual.fam)+'</small>')+'<b>'+esc(nom)+'</b></span>'+
-    (mixta()||!t ? '' : '<span class="n">'+t.n+'</span>')+'<i aria-hidden="true">▾</i></button>';
+    (mixta()||!t ? '' : '<span class="n">'+t.n+'</span>')+'<i aria-hidden="true">▾</i></button>'+ordBtn;
+}
+function botonOrden(){
+  return '<button class="fbtn orden-btn" data-hoja-abrir="orden" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>Ordenar por · '+
+    (state.orden==='proveedor'?'Proveedor':'Categoría')+'<i aria-hidden="true">▾</i></button>';
 }
 function selectFiltro(k, lbl, base){
   var vals={};
@@ -1100,6 +1112,7 @@ function renderFiltros(){
   cont.appendChild(panel);
 }
 function armarFiltros(){
+  if(catProv()){ state.filtros={}; $('filters').innerHTML=''; return; }
   if(state.cmpModo){
     var cb=TODOS.filter(function(p){ return enQue(p, state.cmpQue); }), cn=visibles().length;
     var cqi=state.cmpQue.indexOf('|'), cql=state.cmpQue.slice(0,cqi), cqc=state.cmpQue.slice(cqi+1);
@@ -1748,6 +1761,7 @@ document.addEventListener('click',function(e){
   var o=e.target.closest('[data-hoja-val]'); if(!o) return;
   if(HOJA_TIPO==='orden'){
     state.orden=o.getAttribute('data-hoja-val'); try{ localStorage.setItem('catalogo.orden', state.orden); }catch(e2){}
+    if(!state.rev){ state.provProd=null; state.filtros={}; var ops=visibles(); if(!ops.some(function(p){ return p.id===state.sel; })) state.sel=ops.length?ops[0].id:null; }
     cerrarHoja(); render(); return;
   }
   if(HOJA_TIPO==='catalogo'){
